@@ -4,7 +4,7 @@
 #include "CxOOP.h"
 #include "Circle.h"
 
-#define Sphere_DNA_(X,COBJ)                 CxOOP_EXTENDS2_(Circle,X,COBJ)
+#define Sphere_DNA_(X,COBJ)                 Circle_DNA_(X,COBJ) X(Circle,COBJ)
 
 #define Sphere_PUBLIC_MEMBER_
 #define Sphere_PRIVATE_MEMBER_

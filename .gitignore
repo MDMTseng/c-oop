@@ -2,11 +2,5 @@ bin/*
 obj/*
 .cproject
 .project
-test/test_dcast_null
-test/test_destructor
-test/test_omni_cast
-test/test_heap_alloc
-test/test_virtual_destroy
-test/test_extends_macro
-test/test_alloc_delete
-test/test_extends3_insert
+test/test_*
+!test/test_*.c
