@@ -4,7 +4,7 @@
 #include "CxOOP.h"
 #include "Shape.h"
 
-#define Circle_DNA_(X,COBJ)                 CxOOP_EXTENDS_(Shape,X,COBJ)
+#define Circle_DNA_(X,COBJ)                 Shape_DNA_(X,COBJ) X(Shape,COBJ)
 
 #define Circle_PUBLIC_MEMBER_               double radius;
 #define Circle_PRIVATE_MEMBER_

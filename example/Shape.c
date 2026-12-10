@@ -18,11 +18,13 @@ int CONSTRUCTOR_Shape(Shape* obj)
 
 int DESTRUCTOR_Shape(Shape* obj)
 {
+    (void)obj;
     return 0;
 }
 
 static double area(Shape* self)
 {
+    (void)self;
     return 0.0;
 }
 

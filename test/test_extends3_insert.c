@@ -5,15 +5,15 @@
 #include "Sphere.h"
 
 /*
- * Test: insert Ellipse between Shape and Circle using EXTENDS3_
- * This proves that adding a 3rd variant allows middle-class insertion
- * without re-numbering existing classes.
+ * Test: backward compatibility of the deprecated CxOOP_EXTENDS3_ helper.
  *
- * Hierarchy: Shape -> Ellipse(EXTENDS3_) -> Circle(EXTENDS_) -> Sphere(EXTENDS2_)
+ * Hierarchy: Shape -> Ellipse (declared with CxOOP_EXTENDS3_)
  *
- * Note: Circle still uses EXTENDS_(Shape,...) so we make Ellipse
- * extend Shape with EXTENDS3_, and stand alone (not in the Circle chain).
- * This tests that EXTENDS3_ works identically to the other two.
+ * New code writes the parent's DNA directly (see Circle.h), which has no
+ * depth limit. The helpers still work for code that uses them, within their
+ * limit: each variant can appear only once in a whole inheritance chain.
+ * This test checks that a class declared with a helper still mixes with
+ * classes declared the direct way.
  */
 
 /* --- Ellipse: extends Shape via EXTENDS3_ --- */
@@ -68,7 +68,7 @@ int main(void)
         printf("FAIL: Ellipse area got %.4f, expected %.4f\n", result, expected);
         pass = 0;
     } else {
-        printf("PASS: Ellipse (EXTENDS3_) area works\n");
+        printf("PASS: Ellipse (deprecated EXTENDS3_) area works\n");
     }
 
     /* Test 2: DCAST Ellipse -> Shape works */
@@ -110,17 +110,17 @@ int main(void)
     double pi = 3.14159265;
 
     if (c_area < pi - 0.01 || c_area > pi + 0.01) {
-        printf("FAIL: Circle still broken after EXTENDS3_ addition\n");
+        printf("FAIL: Circle broken next to an EXTENDS3_ class\n");
         pass = 0;
     } else {
-        printf("PASS: Circle unchanged after EXTENDS3_ addition\n");
+        printf("PASS: Circle unaffected by an EXTENDS3_ class\n");
     }
 
     if (sp_area < 4*pi - 0.01 || sp_area > 4*pi + 0.01) {
-        printf("FAIL: Sphere still broken after EXTENDS3_ addition\n");
+        printf("FAIL: Sphere broken next to an EXTENDS3_ class\n");
         pass = 0;
     } else {
-        printf("PASS: Sphere unchanged after EXTENDS3_ addition\n");
+        printf("PASS: Sphere unaffected by an EXTENDS3_ class\n");
     }
 
     /* Test 6: Heap alloc/delete with EXTENDS3_ class */

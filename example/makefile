@@ -5,7 +5,7 @@ OBJECTS := $(addprefix ../$(OBJ_FILE_DIR)/, $(OBJECTS))
 EXECUTABLE=../$(EXE_BIN_DIR)/example
 
 
-CFLAGS=-c -Wall -std=c99 -I../CxOOP_lib
+CFLAGS=-c -std=c11 -Wall -Wextra -pedantic -I../CxOOP_lib
 
 all: $(SOURCES) $(EXECUTABLE)
 

@@ -1,7 +1,7 @@
 .PHONY: all test clean
 
 export CC=gcc
-export CFLAGS=-c -Wall -std=c99
+export CFLAGS=-c -std=c11 -Wall -Wextra -pedantic
 export LDFLAGS=
 
 export OBJ_FILE_DIR=obj

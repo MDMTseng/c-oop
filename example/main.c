@@ -43,22 +43,22 @@ int main(void)
         arr[i]->describe(arr[i]);
     }
 
-    /* ---- 4. Safe downcast (DCAST) ---- */
-    printf("\n==== Safe Downcast (DCAST) ====\n");
+    /* ---- 4. Upcast (DCAST): derived* -> ancestor*, checked at compile time ---- */
+    printf("\n==== Upcast (DCAST) ====\n");
 
     /* Sphere -> Circle: valid (Sphere inherits from Circle) */
     Circle *cc = DCAST(Circle, &sp);
     if (cc)
-        printf("Sphere -> Circle downcast OK, radius=%.1f\n", cc->radius);
+        printf("Sphere -> Circle upcast OK, radius=%.1f\n", cc->radius);
 
     /* Sphere -> Shape: valid (Sphere inherits from Shape via Circle) */
     Shape *ss = DCAST(Shape, &sp);
     if (ss)
-        printf("Sphere -> Shape  downcast OK, name=%s\n", ss->name);
+        printf("Sphere -> Shape  upcast OK, name=%s\n", ss->name);
 
-    /* Note: DCAST(Circle, &s) won't compile — Shape has no Circle lineage.
-       This is a compile-time safety check, not a runtime one. */
-    printf("Shape  -> Circle downcast blocked at compile time (safe)\n");
+    /* DCAST(Circle, &s) does not compile: Circle is not an ancestor of Shape.
+       The check is done at compile time; there is no runtime downcast. */
+    printf("Shape  -> Circle is not an upcast: rejected at compile time\n");
 
     /* ---- 5. sizeof comparison ---- */
     printf("\n==== Object Sizes ====\n");

@@ -1,14 +1,17 @@
 # CxOOP - Lightweight OOP for C
 
-Single-header macro library (~85 lines) that brings classes, inheritance, polymorphism, and encapsulation to plain C with zero runtime overhead.
+Single-header macro library (~125 lines) that brings classes, inheritance, polymorphism, and encapsulation to plain C. No runtime library and no hidden allocation: methods are function pointers stored in each object.
+
+Requires C11 (it uses anonymous structs), or GCC/Clang in any `-std` mode.
 
 ## Features
 
 - **Encapsulation** - public and private members/methods per class
-- **Single inheritance** - unlimited depth via `CxOOP_EXTENDS_` / `CxOOP_EXTENDS2_`
+- **Single inheritance** - unlimited depth: a child's DNA macro names its parent's DNA
 - **Polymorphism** - virtual method dispatch through function pointers
 - **Method override with SUPER access** - call the parent implementation via `SUPER_methodName`
-- **Safe downcast** - `DCAST(TargetClass, ptr)` returns `NULL` on type mismatch
+- **Type-checked methods** - an implementation or override whose signature differs from the declaration is reported as incompatible pointer types (an error by default in GCC 14+ and Clang 16+, or with `-Werror`)
+- **Compile-time-checked upcast** - `DCAST(Ancestor, ptr)` turns a derived pointer into an ancestor pointer; any other cast fails to compile
 - **Virtual destructor** - `Destroy()` always calls the most-derived destructor
 - **Heap helpers** - `CxOOP_ALLOC` / `CxOOP_DELETE` for heap-allocated objects
 - **Stack-friendly** - objects can live on the stack with zero-init + constructor
@@ -19,7 +22,11 @@ Single-header macro library (~85 lines) that brings classes, inheritance, polymo
 make            # build example
 ./bin/example   # run
 
-make test       # run all tests
+make test       # run all tests, the must-not-compile checks, then the
+                # tests again with the ISO C fallback (-DCxOOP_PORTABLE)
+
+make -C test run CC=clang
+make -C test run EXTRA_CFLAGS="-fsanitize=address,undefined"
 ```
 
 Expected output:
@@ -35,10 +42,10 @@ Sphere name=Sphere  radius=3.0
   area = 78.5398  ->  [Shape] name=Circle area=78.54
   area = 113.0973  ->  [Sphere] name=Sphere surface_area=113.10
 
-==== Safe Downcast (DCAST) ====
-Sphere -> Circle downcast OK, radius=3.0
-Sphere -> Shape  downcast OK, name=Sphere
-Shape  -> Circle downcast blocked at compile time (safe)
+==== Upcast (DCAST) ====
+Sphere -> Circle upcast OK, radius=3.0
+Sphere -> Shape  upcast OK, name=Sphere
+Shape  -> Circle is not an upcast: rejected at compile time
 ...
 ```
 
@@ -98,11 +105,13 @@ int CONSTRUCTOR_Shape(Shape* obj)
 
 int DESTRUCTOR_Shape(Shape* obj)
 {
+    (void)obj;
     return 0;
 }
 
 static double area(Shape* self)
 {
+    (void)self;
     return 0.0;
 }
 
@@ -121,7 +130,7 @@ static int getID(Shape* self)
 
 ## Inheriting a Class
 
-Use `CxOOP_EXTENDS_` in the DNA macro. List overridden methods in `OVERRIDE_METHOD_`.
+In the DNA macro, expand the parent's DNA and then `X(Parent,COBJ)`. List overridden methods in `OVERRIDE_METHOD_`; their signatures must match the parent's, with `COBJ* self`.
 
 **Circle.h**
 
@@ -132,8 +141,8 @@ Use `CxOOP_EXTENDS_` in the DNA macro. List overridden methods in `OVERRIDE_METH
 #include "CxOOP.h"
 #include "Shape.h"
 
-/* Inherit from Shape using EXTENDS_ */
-#define Circle_DNA_(X,COBJ)             CxOOP_EXTENDS_(Shape,X,COBJ)
+/* Inherit from Shape: Shape's DNA, then Shape itself */
+#define Circle_DNA_(X,COBJ)             Shape_DNA_(X,COBJ) X(Shape,COBJ)
 
 #define Circle_PUBLIC_MEMBER_           double radius;
 #define Circle_PRIVATE_MEMBER_
@@ -181,12 +190,12 @@ static double area(Circle* self)
 
 ## Multi-Level Inheritance and SUPER Access
 
-For the third level, alternate to `CxOOP_EXTENDS2_`. Use `SUPER_methodName` to call the parent version.
+Each level names its own parent the same way; there is no depth limit. Use `SUPER_methodName` to call the parent version.
 
 **Sphere.h** (extends Circle)
 
 ```c
-#define Sphere_DNA_(X,COBJ)             CxOOP_EXTENDS2_(Circle,X,COBJ)
+#define Sphere_DNA_(X,COBJ)             Circle_DNA_(X,COBJ) X(Circle,COBJ)
 
 #define Sphere_OVERRIDE_METHOD_(COBJ,MACRO_X) \
         MACRO_X(COBJ, double, area, COBJ* self) \
@@ -233,11 +242,14 @@ for (int i = 0; i < 3; i++)
     arr[i]->describe(arr[i]);   /* dispatches to correct override */
 ```
 
-### Safe downcast
+### Upcast
 
 ```c
-Circle *cc = DCAST(Circle, sphere_ptr);  /* returns Circle* or NULL */
+Circle *cc = DCAST(Circle, sphere_ptr);  /* Sphere* -> Circle* */
+Circle *bad = DCAST(Circle, shape_ptr);  /* compile error: Circle is not an ancestor of Shape */
 ```
+
+`DCAST` (also spelled `CxOOP_DCAST` / `CxOOP_UPCAST`) only converts to the object's own class or an ancestor, and the check happens at compile time. It evaluates its argument once, returns `NULL` for a `NULL` argument, costs nothing at runtime, and works in static initializers. There is no runtime type information, so there is no checked downcast from a base pointer to a derived one.
 
 ### Virtual destructor
 
@@ -253,32 +265,36 @@ p->Destroy(p);   /* calls Sphere -> Circle -> Shape destructors */
 | `CxOOP_OBJECT_DECLARE(CLASS)` | Generate struct types and destructor prototype |
 | `CxOOP_DECLARE_METHOD(CLASS)` | Forward-declare all static method implementations |
 | `CxOOP_INIT_METHOD(CLASS, ptr)` | Wire function pointers in constructor |
-| `CxOOP_EXTENDS_(PARENT, X, COBJ)` | Inherit from parent (variant 1) |
-| `CxOOP_EXTENDS2_(PARENT, X, COBJ)` | Inherit from parent (variant 2) |
-| `CxOOP_EXTENDS3_(PARENT, X, COBJ)` | Inherit from parent (variant 3 — spare for insertion) |
 | `CxOOP_ALLOC(CLASS)` | Heap-allocate a zero-initialized object |
 | `CxOOP_DELETE(ptr)` | Destroy + free a heap object |
-| `DCAST(ToClass, ptr)` | Safe downcast (returns `NULL` on mismatch) |
+| `CxOOP_UPCAST(Ancestor, ptr)` | Upcast, checked at compile time (`NULL` stays `NULL`) |
+| `DCAST` / `CxOOP_DCAST` | Same as `CxOOP_UPCAST` |
 | `CxOOP_OMNI(CLASS, ptr)` | Cast to `__OMNI__` view (access private + SUPER) |
+| `CxOOP_EXTENDS_` / `2_` / `3_` | Deprecated; see below |
 
-## The EXTENDS Alternation Rule
+## Deprecated: the CxOOP_EXTENDS helpers
 
-Due to C preprocessor mechanics, adjacent inheritance levels must use **different** `EXTENDS` variants. Three variants are provided: `EXTENDS_`, `EXTENDS2_`, and `EXTENDS3_`.
+Earlier versions wrote the DNA macro as `CxOOP_EXTENDS_(Parent,X,COBJ)`, with variants `EXTENDS2_` and `EXTENDS3_`. They still work, but they expand the parent's DNA inside a shared macro, and the C preprocessor never re-expands a macro inside its own expansion. So each variant can appear only once in a whole inheritance chain, not just "differently from the parent", and a chain can be at most three levels below the root.
 
-| Depth | Class | DNA macro |
-|-------|-------|-----------|
-| 0 | Shape (root) | empty |
-| 1 | Circle | `CxOOP_EXTENDS_(Shape, ...)` |
-| 2 | Sphere | `CxOOP_EXTENDS2_(Circle, ...)` |
-| 3 | NextLevel | `CxOOP_EXTENDS_(Sphere, ...)` |
+To migrate, change one line per class:
 
-**The only rule**: don't use the same variant as your parent. The third variant (`EXTENDS3_`) is useful when inserting a new class into an existing chain — you can use the spare slot without renumbering existing classes:
-
+```c
+/* before */  #define Sphere_DNA_(X,COBJ)  CxOOP_EXTENDS2_(Circle,X,COBJ)
+/* after  */  #define Sphere_DNA_(X,COBJ)  Circle_DNA_(X,COBJ) X(Circle,COBJ)
 ```
-Before:  Shape(root) -> Circle(EXTENDS_) -> Sphere(EXTENDS2_)
-Insert:  Shape(root) -> Ellipse(EXTENDS3_) -> Circle(EXTENDS_) -> Sphere(EXTENDS2_)
-                        ^^^ only new code, nothing else changes
-```
+
+Inserting a class in the middle of a chain always means changing the child that now inherits from it: its DNA macro, and the parent constructor and destructor it calls.
+
+## Compiler support
+
+- C11, or GCC/Clang in any `-std` mode (C99 included). Classes whose private section is empty (no private members, private methods or overrides) cost nothing on GCC/Clang.
+- Other compilers (e.g. MSVC), or any compiler with `-DCxOOP_PORTABLE`: a one-byte placeholder keeps empty private sections valid ISO C. `make test` runs the suite in this mode too.
+
+## Limitations
+
+- **Per-object method table** - every object stores all of its method pointers, including one `SUPER_` pointer per override, so objects are larger than their data (`sizeof(Sphere)` is 80 bytes, 56 of them function pointers).
+- **No runtime type information** - there is no checked downcast.
+- **Function pointer types** - an inherited method is called through a pointer typed for the caller's class, e.g. Circle's `area(Circle*)` through Shape's `double (*)(Shape*)`. This works on all mainstream ABIs, but ISO C leaves it undefined, and Clang's `-fsanitize=function` and CFI (`-fsanitize=cfi-icall`) report it.
 
 ## License
 
